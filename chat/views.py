@@ -1,5 +1,4 @@
-from django.contrib.auth import get_user_model
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -9,7 +8,10 @@ from .serializers import RoomSerializer, MessageSerializer, NotificationSerializ
 class RoomViewSet(viewsets.ModelViewSet):
     serializer_class=RoomSerializer
     permission_classes=[IsAuthenticated]
-    def get_queryset(self): return Room.objects.filter(participants=self.request.user).distinct()
+    def get_queryset(self):
+        if self.action == 'join':
+            return Room.objects.all()
+        return Room.objects.filter(participants=self.request.user).distinct()
     def perform_create(self, serializer):
         room=serializer.save(); room.participants.add(self.request.user)
     @action(detail=True, methods=['post'])
@@ -20,7 +22,6 @@ class RoomViewSet(viewsets.ModelViewSet):
 class MessageViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class=MessageSerializer
     permission_classes=[IsAuthenticated]
-    def get_queryset(self): return Message.objects.filter(room__participants=self.request.user).select_related('sender','room')
     def get_queryset(self):
         qs=Message.objects.filter(room__participants=self.request.user).select_related('sender','room')
         room_id=self.request.query_params.get('room')
